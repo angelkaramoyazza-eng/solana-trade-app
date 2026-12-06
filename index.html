@@ -1,1 +1,355 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Solana Trade Panel</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --card: #131a26;
+      --input: #0d131d;
+      --border: #232f42;
+      --text: #e6edf7;
+      --muted: #8b9bb4;
+      --green: #16a34a;
+      --green-hover: #15803d;
+      --red: #dc2626;
+      --red-hover: #b91c1c;
+      --accent: #3b82f6;
+    }
 
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      padding: 14px;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .app {
+      max-width: 480px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .title {
+      font-size: 16px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .badge {
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--input);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 8px;
+    }
+
+    .section-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin: 0 0 10px 0;
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--input);
+      color: var(--text);
+      font-size: 14px;
+      margin-bottom: 10px;
+    }
+
+    input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #fff;
+      cursor: pointer;
+    }
+
+    .btn-connect {
+      background: var(--accent);
+      width: 100%;
+      margin-top: 10px;
+    }
+
+    .btn-buy {
+      background: var(--green);
+    }
+
+    .btn-buy:hover {
+      background: var(--green-hover);
+    }
+
+    .btn-sell {
+      background: var(--red);
+    }
+
+    .btn-sell:hover {
+      background: var(--red-hover);
+    }
+
+    .status {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 8px;
+      min-height: 18px;
+      word-break: break-word;
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+
+    .tx-item {
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .tx-buy { color: #4ade80; font-weight: 700; }
+    .tx-sell { color: #f87171; font-weight: 700; }
+    .muted { color: var(--muted); font-size: 11px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Wallet & Token -->
+    <div class="card">
+      <div class="header">
+        <h1 class="title">Solana Trade Panel</h1>
+        <span id="walletStatus" class="badge">Belum Konek</span>
+      </div>
+      <button id="connectBtn" class="btn-connect" onclick="toggleConnect()">Connect Wallet</button>
+
+      <div style="margin-top: 14px;">
+        <label for="tokenMint">Token Mint Address</label>
+        <input id="tokenMint" type="text" placeholder="Contoh: So11111111111111111111111111111111111111112" oninput="saveSettings()" />
+      </div>
+    </div>
+
+    <!-- Buy & Sell Settings -->
+    <div class="card">
+      <p class="section-title">Buy & Sell Setting</p>
+      <div class="grid-2">
+        <div>
+          <label for="buyAmount">Buy Amount (SOL)</label>
+          <input id="buyAmount" type="number" step="0.01" value="0.1" oninput="saveSettings()" />
+        </div>
+        <div>
+          <label for="sellPercent">Sell Portion (%)</label>
+          <input id="sellPercent" type="number" min="1" max="100" value="100" oninput="saveSettings()" />
+        </div>
+        <div>
+          <label for="slippageBps">Slippage (bps / 100 = %)</label>
+          <input id="slippageBps" type="number" value="500" oninput="saveSettings()" />
+        </div>
+        <div>
+          <label for="prioFee">Priority Fee (SOL)</label>
+          <input id="prioFee" type="number" step="0.0001" value="0.0005" oninput="saveSettings()" />
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn-buy" onclick="handleTrade('BUY')">BUY TOKEN</button>
+        <button class="btn-sell" onclick="handleTrade('SELL')">SELL TOKEN</button>
+      </div>
+      <div id="statusMsg" class="status">Siap. Setting otomatis tersimpan di browser.</div>
+    </div>
+
+    <!-- Transaction History -->
+    <div class="card">
+      <div class="header" style="margin-bottom: 10px;">
+        <p class="section-title" style="margin: 0;">Riwayat Transaksi</p>
+        <span class="muted" style="cursor:pointer;" onclick="clearHistory()">Hapus</span>
+      </div>
+      <div id="txHistory" class="history-list">
+        <div class="muted">Belum ada riwayat transaksi.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "sol_panel_settings_v1";
+    const HISTORY_KEY = "sol_panel_history_v1";
+    let connectedAddress = null;
+
+    function getSettings() {
+      return {
+        tokenMint: document.getElementById("tokenMint").value.trim(),
+        buyAmount: document.getElementById("buyAmount").value,
+        sellPercent: document.getElementById("sellPercent").value,
+        slippageBps: document.getElementById("slippageBps").value,
+        prioFee: document.getElementById("prioFee").value
+      };
+    }
+
+    function saveSettings() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(getSettings()));
+    }
+
+    function loadSettings() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      try {
+        const s = JSON.parse(raw);
+        if (s.tokenMint) document.getElementById("tokenMint").value = s.tokenMint;
+        if (s.buyAmount) document.getElementById("buyAmount").value = s.buyAmount;
+        if (s.sellPercent) document.getElementById("sellPercent").value = s.sellPercent;
+        if (s.slippageBps) document.getElementById("slippageBps").value = s.slippageBps;
+        if (s.prioFee) document.getElementById("prioFee").value = s.prioFee;
+      } catch (e) {}
+    }
+
+    function toggleConnect() {
+      const badge = document.getElementById("walletStatus");
+      const btn = document.getElementById("connectBtn");
+
+      if (!connectedAddress) {
+        // Placeholder alamat wallet untuk uji coba UI
+        connectedAddress = "DemoWallet7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosg";
+        badge.textContent = connectedAddress.slice(0, 4) + "..." + connectedAddress.slice(-4);
+        btn.textContent = "Disconnect Wallet";
+        setStatus("Wallet terhubung (mode kerangka UI).");
+      } else {
+        connectedAddress = null;
+        badge.textContent = "Belum Konek";
+        btn.textContent = "Connect Wallet";
+        setStatus("Wallet terputus.");
+      }
+    }
+
+    function handleTrade(side) {
+      const s = getSettings();
+      if (!s.tokenMint) {
+        setStatus("Masukkan Token Mint Address dulu ya.");
+        return;
+      }
+
+      const detail = side === "BUY"
+        ? `Buy ${s.buyAmount} SOL | Slippage ${s.slippageBps} bps`
+        : `Sell ${s.sellPercent}% | Slippage ${s.slippageBps} bps`;
+
+      const item = {
+        side,
+        mint: s.tokenMint,
+        detail,
+        time: new Date().toLocaleTimeString("id-ID")
+      };
+
+      const list = getHistory();
+      list.unshift(item);
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 30)));
+      renderHistory();
+      setStatus(`[Draft] ${detail} untuk ${s.tokenMint.slice(0, 6)}...`);
+    }
+
+    function getHistory() {
+      try {
+        return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function renderHistory() {
+      const container = document.getElementById("txHistory");
+      const list = getHistory();
+      if (!list.length) {
+        container.innerHTML = '<div class="muted">Belum ada riwayat transaksi.</div>';
+        return;
+      }
+
+      container.innerHTML = list.map(item => `
+        <div class="tx-item">
+          <div>
+            <span class="${item.side === 'BUY' ? 'tx-buy' : 'tx-sell'}">${item.side}</span>
+            <span>${item.detail}</span>
+            <div class="muted">Mint: ${item.mint.slice(0, 8)}...${item.mint.slice(-6)}</div>
+          </div>
+          <div class="muted">${item.time}</div>
+        </div>
+      `).join("");
+    }
+
+    function clearHistory() {
+      localStorage.removeItem(HISTORY_KEY);
+      renderHistory();
+      setStatus("Riwayat transaksi dibersihkan.");
+    }
+
+    function setStatus(msg) {
+      document.getElementById("statusMsg").textContent = msg;
+    }
+
+    loadSettings();
+    renderHistory();
+  </script>
+</body>
+</html>
