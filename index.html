@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Solana Trade Hub</title>
+  <script src="https://unpkg.com/@solana/web3.js@1.95.3/lib/index.iife.min.js"></script>
   <style>
     :root {
       --bg: #0b0f17;
@@ -16,6 +17,7 @@
       --red: #dc2626;
       --amber: #d97706;
       --accent: #3b82f6;
+      --purple: #7c3aed;
     }
 
     * {
@@ -157,6 +159,20 @@
     .btn-sell { background: var(--red); }
     .btn-tp { background: var(--green); }
     .btn-sl { background: var(--amber); }
+    .btn-reclaim { background: var(--purple); width: 100%; margin-top: 8px; }
+    .btn-secondary {
+      background: var(--input);
+      border: 1px solid var(--border);
+      color: var(--text);
+      width: 100%;
+      margin-top: 8px;
+    }
+
+    .btn-row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
 
     .btn-row-3 {
       display: grid;
@@ -211,20 +227,18 @@
     .tag-tp { background: rgba(22, 163, 74, 0.2); color: #4ade80; }
     .tag-sl { background: rgba(217, 119, 6, 0.2); color: #fbbf24; }
     .tag-manual { background: rgba(59, 130, 246, 0.2); color: #60a5fa; }
-  </style>
-</head>
+                  </style>
+                  </head>
 <body>
   <div class="app">
-    <!-- Top Header -->
     <div class="card topbar">
       <div>
         <h1 class="title">Solana Trade Hub</h1>
-        <div class="muted" id="topSolInfo">Saldo: 0.00 SOL (Draft)</div>
+        <div class="muted" id="topSolInfo">Saldo: 0.0000 SOL</div>
       </div>
       <span id="walletBadge" class="badge">Belum Konek</span>
     </div>
 
-    <!-- HALAMAN 1: UTAMA (MENU) -->
     <div id="page-home" class="page active">
       <div class="card">
         <p class="section-title">Quick Buy Token</p>
@@ -238,8 +252,8 @@
         <div class="menu-grid">
           <button class="menu-btn" onclick="openPage('page-account')">
             <div>
-              <strong>1. Akun & Saldo SOL</strong>
-              <span class="sub">Koneksi wallet & cek saldo SOL</span>
+              <strong>1. Akun, Saldo SOL & Reclaim</strong>
+              <span class="sub">Konek Phantom/Solflare, cek saldo & tarik rent SOL</span>
             </div>
             <span>&rsaquo;</span>
           </button>
@@ -279,7 +293,6 @@
       </div>
     </div>
 
-    <!-- HALAMAN 2: AKUN & SALDO SOL -->
     <div id="page-account" class="page">
       <div class="card">
         <div class="topbar" style="margin-bottom: 12px;">
@@ -287,20 +300,33 @@
           <button class="btn-back" onclick="openPage('page-home')">&larr; Menu</button>
         </div>
 
+        <label for="rpcUrl">Solana RPC URL</label>
+        <input id="rpcUrl" type="text" placeholder="https://api.mainnet-beta.solana.com" oninput="saveAll()" />
+
         <div class="item-box">
-          <div class="muted">Status Wallet</div>
+          <div class="muted">Wallet & Status</div>
           <div id="accStatusText" style="font-weight:700; margin: 4px 0 10px 0;">Belum Terhubung</div>
-          <div class="muted">Alamat Wallet</div>
+          <div class="muted">Alamat Wallet (Public Key)</div>
           <div id="accAddressText" style="word-break: break-all; margin: 4px 0 10px 0;">-</div>
-          <div class="muted">Saldo SOL (Simulasi Kerangka)</div>
-          <div id="accBalanceText" style="font-size: 20px; font-weight: 700; margin-top: 4px;">0.00 SOL</div>
+          <div class="muted">Saldo SOL Asli</div>
+          <div id="accBalanceText" style="font-size: 20px; font-weight: 700; margin-top: 4px;">0.0000 SOL</div>
         </div>
 
-        <button id="connectBtn" class="btn-primary" onclick="toggleConnect()">Connect Wallet (Mode Kerangka)</button>
+        <div class="btn-row-2">
+          <button class="btn-primary" onclick="connectWalletProvider('phantom')">Konek Phantom</button>
+          <button class="btn-primary" onclick="connectWalletProvider('solflare')">Konek Solflare</button>
+        </div>
+        <button class="btn-secondary" onclick="refreshRealBalance()">Refresh Saldo SOL</button>
+      </div>
+
+      <div class="card">
+        <p class="section-title">Reclaim SOL (Tarik Rent Akun Token Kosong)</p>
+        <div class="muted" id="reclaimSummary">Belum discan. Klik Scan Akun Kosong untuk cek token bersaldo 0.</div>
+        <button class="btn-secondary" onclick="scanEmptyTokenAccounts()">Scan Akun Token Kosong</button>
+        <button class="btn-reclaim" onclick="reclaimEmptyAccounts()">Reclaim SOL Sekarang</button>
       </div>
     </div>
 
-    <!-- HALAMAN 3: BUY SETTING -->
     <div id="page-buy-setting" class="page">
       <div class="card">
         <div class="topbar" style="margin-bottom: 12px;">
@@ -321,7 +347,6 @@
       </div>
     </div>
 
-    <!-- HALAMAN 4: SELL SETTING -->
     <div id="page-sell-setting" class="page">
       <div class="card">
         <div class="topbar" style="margin-bottom: 12px;">
@@ -345,7 +370,6 @@
       </div>
     </div>
 
-    <!-- HALAMAN 5: TOKEN AKTIF (BELUM TERJUAL) -->
     <div id="page-active-tokens" class="page">
       <div class="card">
         <div class="topbar" style="margin-bottom: 12px;">
@@ -357,7 +381,6 @@
       </div>
     </div>
 
-    <!-- HALAMAN 6: RIWAYAT TERJUAL -->
     <div id="page-history" class="page">
       <div class="card">
         <div class="topbar" style="margin-bottom: 12px;">
@@ -372,18 +395,19 @@
       </div>
     </div>
 
-    <!-- Status Bar -->
-    <div id="statusBar" class="status-bar">Siap. Pilih menu di atas atau masukkan mint token untuk mulai.</div>
+    <div id="statusBar" class="status-bar">Siap. Pilih menu di atas atau konek dompet Phantom/Solflare.</div>
   </div>
-
-  <script>
-    const KEY_STATE = "sol_trade_hub_v2";
+    <script>
+    const KEY_STATE = "sol_trade_hub_v3";
+    const TOKEN_PROGRAM_ID = new solanaWeb3.PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
 
     let state = {
       connected: false,
+      walletName: "",
       address: "",
       solBalance: 0,
       settings: {
+        rpcUrl: "https://api.mainnet-beta.solana.com",
         buyAmount: "0.1",
         buySlippage: "500",
         buyPriority: "0.0005",
@@ -395,6 +419,158 @@
       activeTokens: [],
       soldHistory: []
     };
+
+    let emptyAccountsCache = [];
+
+    function getConnection() {
+      const url = (document.getElementById("rpcUrl").value || state.settings.rpcUrl || "https://api.mainnet-beta.solana.com").trim();
+      return new solanaWeb3.Connection(url, "confirmed");
+    }
+
+    function getProvider(preferred) {
+      if (preferred === "phantom") {
+        if (window.phantom?.solana?.isPhantom) return { provider: window.phantom.solana, label: "Phantom" };
+        if (window.solana?.isPhantom) return { provider: window.solana, label: "Phantom" };
+      }
+      if (preferred === "solflare") {
+        if (window.solflare?.isSolflare) return { provider: window.solflare, label: "Solflare" };
+        if (window.solana?.isSolflare) return { provider: window.solana, label: "Solflare" };
+      }
+      if (window.phantom?.solana) return { provider: window.phantom.solana, label: "Phantom" };
+      if (window.solflare) return { provider: window.solflare, label: "Solflare" };
+      if (window.solana) return { provider: window.solana, label: "Solana Wallet" };
+      return null;
+    }
+
+    async function connectWalletProvider(preferred) {
+      const found = getProvider(preferred);
+      if (!found) {
+        setStatus("Wallet Phantom/Solflare tidak terdeteksi di browser ini. Buka link ini lewat browser bawaan Phantom/Solflare atau pasang wallet di browser.");
+        return;
+      }
+
+      try {
+        const resp = await found.provider.connect();
+        const pubkey = resp?.publicKey?.toString() || found.provider.publicKey?.toString();
+        if (!pubkey) throw new Error("Public key tidak ditemukan.");
+
+        state.connected = true;
+        state.walletName = found.label;
+        state.address = pubkey;
+        saveAll();
+        await refreshRealBalance();
+        setStatus(`Terhubung ke ${found.label}: ${pubkey.slice(0, 6)}...${pubkey.slice(-4)}`);
+      } catch (err) {
+        setStatus(`Gagal konek ${found.label}: ${err.message || err}`);
+      }
+    }
+
+    async function refreshRealBalance() {
+      if (!state.connected || !state.address) {
+        setStatus("Hubungkan wallet terlebih dahulu untuk cek saldo SOL asli.");
+        return;
+      }
+      try {
+        const conn = getConnection();
+        const pubkey = new solanaWeb3.PublicKey(state.address);
+        const lamports = await conn.getBalance(pubkey);
+        state.solBalance = lamports / solanaWeb3.LAMPORTS_PER_SOL;
+        saveAll();
+        setStatus(`Saldo SOL asli diperbarui: ${state.solBalance.toFixed(4)} SOL`);
+      } catch (err) {
+        setStatus(`Gagal ambil saldo SOL (cek RPC URL): ${err.message || err}`);
+      }
+    }
+
+    async function scanEmptyTokenAccounts() {
+      if (!state.connected || !state.address) {
+        setStatus("Hubungkan wallet dulu sebelum scan akun token kosong.");
+        return;
+      }
+      try {
+        setStatus("Memindai token account kosong...");
+        const conn = getConnection();
+        const owner = new solanaWeb3.PublicKey(state.address);
+        const res = await conn.getParsedTokenAccountsByOwner(owner, { programId: TOKEN_PROGRAM_ID });
+
+        const zeroAccounts = [];
+        let totalLamports = 0;
+
+        for (const item of res.value) {
+          const info = item.account.data.parsed.info;
+          const uiAmount = info.tokenAmount.uiAmount || 0;
+          if (uiAmount === 0) {
+            zeroAccounts.push({
+              pubkey: item.pubkey,
+              mint: info.mint,
+              lamports: item.account.lamports
+            });
+            totalLamports += item.account.lamports;
+          }
+        }
+
+        emptyAccountsCache = zeroAccounts;
+        const reclaimableSol = totalLamports / solanaWeb3.LAMPORTS_PER_SOL;
+        document.getElementById("reclaimSummary").textContent =
+          `Ditemukan ${zeroAccounts.length} akun token kosong. Estimasi bisa ditarik: ~${reclaimableSol.toFixed(6)} SOL.`;
+        setStatus(`Scan selesai: ${zeroAccounts.length} akun kosong (~${reclaimableSol.toFixed(6)} SOL).`);
+      } catch (err) {
+        setStatus(`Gagal scan akun token: ${err.message || err}`);
+      }
+    }
+
+    async function reclaimEmptyAccounts() {
+      if (!state.connected || !state.address) {
+        setStatus("Hubungkan wallet dulu sebelum reclaim SOL.");
+        return;
+      }
+      if (!emptyAccountsCache.length) {
+        setStatus("Belum ada akun token kosong yang discan. Tekan 'Scan Akun Token Kosong' dulu.");
+        return;
+      }
+
+      const found = getProvider(state.walletName.toLowerCase());
+      if (!found || !found.provider.signAndSendTransaction) {
+        setStatus("Provider wallet tidak mendukung signAndSendTransaction di halaman ini.");
+        return;
+      }
+
+      try {
+        setStatus("Menyiapkan transaksi Reclaim SOL...");
+        const conn = getConnection();
+        const owner = new solanaWeb3.PublicKey(state.address);
+        const tx = new solanaWeb3.Transaction();
+
+        const batch = emptyAccountsCache.slice(0, 15);
+        for (const acc of batch) {
+          const ix = new solanaWeb3.TransactionInstruction({
+            programId: TOKEN_PROGRAM_ID,
+            keys: [
+              { pubkey: acc.pubkey, isSigner: false, isWritable: true },
+              { pubkey: owner, isSigner: false, isWritable: true },
+              { pubkey: owner, isSigner: true, isWritable: false }
+            ],
+            data: Uint8Array.of(9)
+          });
+          tx.add(ix);
+        }
+
+        const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash();
+        tx.recentBlockhash = blockhash;
+        tx.feePayer = owner;
+
+        const signed = await found.provider.signAndSendTransaction(tx);
+        const sig = typeof signed === "string" ? signed : signed.signature;
+        await conn.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, "confirmed");
+
+        emptyAccountsCache = [];
+        document.getElementById("reclaimSummary").textContent = "Reclaim berhasil! Klik scan ulang jika ingin mengecek sisa akun.";
+        await refreshRealBalance();
+        setStatus(`Reclaim SOL sukses! Signature: ${sig.slice(0, 12)}...`);
+      } catch (err) {
+        setStatus(`Reclaim gagal/dibatalkan: ${err.message || err}`);
+      }
+    }
 
     function loadState() {
       try {
@@ -409,6 +585,7 @@
         }
       } catch (e) {}
 
+      document.getElementById("rpcUrl").value = state.settings.rpcUrl;
       document.getElementById("buyAmount").value = state.settings.buyAmount;
       document.getElementById("buySlippage").value = state.settings.buySlippage;
       document.getElementById("buyPriority").value = state.settings.buyPriority;
@@ -422,6 +599,7 @@
 
     function saveAll() {
       state.settings = {
+        rpcUrl: document.getElementById("rpcUrl").value.trim() || "https://api.mainnet-beta.solana.com",
         buyAmount: document.getElementById("buyAmount").value,
         buySlippage: document.getElementById("buySlippage").value,
         buyPriority: document.getElementById("buyPriority").value,
@@ -445,21 +623,6 @@
       refreshUI();
     }
 
-    function toggleConnect() {
-      if (!state.connected) {
-        state.connected = true;
-        state.address = "Demo7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosg";
-        state.solBalance = 2.50;
-        setStatus("Wallet terhubung (mode kerangka UI, saldo simulasi 2.50 SOL).");
-      } else {
-        state.connected = false;
-        state.address = "";
-        state.solBalance = 0;
-        setStatus("Wallet terputus.");
-      }
-      saveAll();
-    }
-
     function executeBuy() {
       const mint = document.getElementById("quickMint").value.trim();
       if (!mint) {
@@ -480,7 +643,7 @@
       state.activeTokens.unshift(tokenEntry);
       document.getElementById("quickMint").value = "";
       saveAll();
-      setStatus(`[Simulasi Buy] Masuk posisi ${mint.slice(0, 6)}... (${tokenEntry.buySol} SOL | TP +${tokenEntry.tpTarget}% | SL -${tokenEntry.slTarget}%).`);
+      setStatus(`[Pencatatan Posisi] ${mint.slice(0, 6)}... masuk ke Token Aktif (${tokenEntry.buySol} SOL | TP +${tokenEntry.tpTarget}% | SL -${tokenEntry.slTarget}%).`);
     }
 
     function closePosition(id, reason) {
@@ -492,13 +655,13 @@
 
       state.soldHistory.unshift({
         ...token,
-        exitReason: reason, // 'MANUAL', 'TP', atau 'SL'
+        exitReason: reason,
         sellPct: reason === "MANUAL" ? state.settings.sellManualPct : "100",
         sellTime: new Date().toLocaleTimeString("id-ID")
       });
 
       saveAll();
-      setStatus(`[Simulasi Exit - ${reason}] Token ${token.mint.slice(0, 6)}... dipindahkan ke Riwayat Terjual.`);
+      setStatus(`[Keluar - ${reason}] ${token.mint.slice(0, 6)}... dipindahkan ke Riwayat Terjual.`);
     }
 
     function clearHistory() {
@@ -508,35 +671,29 @@
     }
 
     function refreshUI() {
-      // Header & Account info
       const badge = document.getElementById("walletBadge");
       const topSol = document.getElementById("topSolInfo");
       const accStatus = document.getElementById("accStatusText");
       const accAddr = document.getElementById("accAddressText");
       const accBal = document.getElementById("accBalanceText");
-      const connBtn = document.getElementById("connectBtn");
 
-      if (state.connected) {
+      if (state.connected && state.address) {
         badge.textContent = state.address.slice(0, 4) + "..." + state.address.slice(-4);
-        topSol.textContent = `Saldo: ${state.solBalance.toFixed(2)} SOL (Kerangka)`;
-        accStatus.textContent = "Terhubung (Mode Kerangka)";
+        topSol.textContent = `Saldo: ${Number(state.solBalance || 0).toFixed(4)} SOL`;
+        accStatus.textContent = `Terhubung (${state.walletName || "Wallet"})`;
         accAddr.textContent = state.address;
-        accBal.textContent = `${state.solBalance.toFixed(2)} SOL`;
-        connBtn.textContent = "Disconnect Wallet";
+        accBal.textContent = `${Number(state.solBalance || 0).toFixed(4)} SOL`;
       } else {
         badge.textContent = "Belum Konek";
-        topSol.textContent = "Saldo: 0.00 SOL (Draft)";
+        topSol.textContent = "Saldo: 0.0000 SOL";
         accStatus.textContent = "Belum Terhubung";
         accAddr.textContent = "-";
-        accBal.textContent = "0.00 SOL";
-        connBtn.textContent = "Connect Wallet (Mode Kerangka)";
+        accBal.textContent = "0.0000 SOL";
       }
 
-      // Menu counters
       document.getElementById("activeCountLabel").textContent = `${state.activeTokens.length} token sedang dipegang`;
       document.getElementById("historyCountLabel").textContent = `${state.soldHistory.length} riwayat penjualan`;
 
-      // Render Active Tokens
       const activeContainer = document.getElementById("activeTokensList");
       if (!state.activeTokens.length) {
         activeContainer.innerHTML = '<div class="muted">Belum ada token aktif. Silakan Buy dari Halaman Utama.</div>';
@@ -559,7 +716,6 @@
         `).join("");
       }
 
-      // Render Sold History
       const histContainer = document.getElementById("soldHistoryList");
       if (!state.soldHistory.length) {
         histContainer.innerHTML = '<div class="muted">Belum ada riwayat token yang terjual.</div>';
@@ -588,4 +744,4 @@
     loadState();
   </script>
 </body>
-  </html>
+</html>
