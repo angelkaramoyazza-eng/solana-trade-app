@@ -18,6 +18,7 @@
       --amber: #d97706;
       --accent: #3b82f6;
       --purple: #7c3aed;
+      --cyan: #0284c7;
     }
 
     * {
@@ -119,6 +120,29 @@
       font-weight: 700;
       color: #fff;
       cursor: pointer;
+    }
+
+    .btn-info {
+      background: var(--cyan);
+      width: 100%;
+      margin-bottom: 8px;
+    }
+
+    .info-box {
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .info-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 6px;
     }
 
     .menu-grid {
@@ -227,8 +251,8 @@
     .tag-tp { background: rgba(22, 163, 74, 0.2); color: #4ade80; }
     .tag-sl { background: rgba(217, 119, 6, 0.2); color: #fbbf24; }
     .tag-manual { background: rgba(59, 130, 246, 0.2); color: #60a5fa; }
-                  </style>
-                  </head>
+  </style>
+  </head>
 <body>
   <div class="app">
     <div class="card topbar">
@@ -241,9 +265,16 @@
 
     <div id="page-home" class="page active">
       <div class="card">
-        <p class="section-title">Quick Buy Token</p>
+        <p class="section-title">Quick Buy Token (Pump.fun / PumpSwap)</p>
         <label for="quickMint">Token Mint Address</label>
         <input id="quickMint" type="text" placeholder="Tempel alamat mint token..." />
+
+        <button class="btn-info" onclick="fetchTokenInfo()">INFO TOKEN</button>
+
+        <div id="tokenInfoBox" class="info-box">
+          <div class="muted">Belum cek token. Isi Mint Address lalu tekan <strong>INFO TOKEN</strong> sebelum beli.</div>
+        </div>
+
         <button class="btn-buy" onclick="executeBuy()">BUY TOKEN (Sesuai Buy Setting)</button>
       </div>
 
@@ -395,10 +426,10 @@
       </div>
     </div>
 
-    <div id="statusBar" class="status-bar">Siap. Pilih menu di atas atau konek dompet Phantom/Solflare.</div>
+    <div id="statusBar" class="status-bar">Siap. Pilih menu di atas atau cek info token Pump.fun / PumpSwap.</div>
   </div>
     <script>
-    const KEY_STATE = "sol_trade_hub_v3";
+    const KEY_STATE = "sol_trade_hub_v4";
     const TOKEN_PROGRAM_ID = new solanaWeb3.PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
 
     let state = {
@@ -421,6 +452,89 @@
     };
 
     let emptyAccountsCache = [];
+    let lastCheckedTokenInfo = null;
+
+    function formatCompactNumber(num) {
+      const n = Number(num || 0);
+      if (n >= 1e9) return "$" + (n / 1e9).toFixed(2) + "B";
+      if (n >= 1e6) return "$" + (n / 1e6).toFixed(2) + "M";
+      if (n >= 1e3) return "$" + (n / 1e3).toFixed(1) + "K";
+      return "$" + n.toFixed(2);
+    }
+
+    async function fetchTokenInfo() {
+      const mint = document.getElementById("quickMint").value.trim();
+      const box = document.getElementById("tokenInfoBox");
+
+      if (!mint) {
+        setStatus("Isi Token Mint Address dulu sebelum tekan INFO TOKEN.");
+        return;
+      }
+
+      try {
+        new solanaWeb3.PublicKey(mint);
+      } catch (e) {
+        setStatus("Format Token Mint Address tidak valid.");
+        return;
+      }
+
+      box.innerHTML = '<div class="muted">Mengambil info token (Pump.fun / PumpSwap)...</div>';
+      setStatus(`Mengecek info mint ${mint.slice(0, 6)}...`);
+
+      try {
+        const res = await fetch(`https://api.dexscreener.com/latest/dex/tokens/${mint}`);
+        const data = await res.json();
+        const pairs = Array.isArray(data?.pairs) ? data.pairs : [];
+
+        // Prioritaskan pair Solana di Pump.fun atau PumpSwap (pump)
+        const pumpPairs = pairs.filter(p => {
+          if (p.chainId !== "solana") return false;
+          const dex = (p.dexId || "").toLowerCase();
+          const labels = (p.labels || []).join(" ").toLowerCase();
+          return dex.includes("pump") || labels.includes("pump");
+        });
+
+        const chosen = pumpPairs[0] || pairs.find(p => p.chainId === "solana") || null;
+
+        if (!chosen) {
+          lastCheckedTokenInfo = { mint, name: "Unknown", symbol: "TOKEN", dex: "Belum Terindeks / Bonding" };
+          box.innerHTML = `
+            <div><strong>Mint:</strong> ${mint.slice(0, 8)}...${mint.slice(-6)}</div>
+            <div class="muted" style="margin-top:4px;">Belum ada pair Pump.fun / PumpSwap yang terdeteksi di indeks publik (bisa masih sangat baru atau belum terindeks).</div>
+          `;
+          setStatus("Info token: pair Pump.fun/PumpSwap belum ditemukan di data publik.");
+          return;
+        }
+
+        const rawDex = (chosen.dexId || "").toLowerCase();
+        const dexLabel = rawDex.includes("pumpswap") ? "PumpSwap" : (rawDex.includes("pump") ? "Pump.fun" : (chosen.dexId || "Solana DEX"));
+        const name = chosen.baseToken?.name || "Unknown";
+        const symbol = chosen.baseToken?.symbol || "TOKEN";
+        const priceUsd = chosen.priceUsd ? "$" + Number(chosen.priceUsd).toPrecision(4) : "-";
+        const priceNative = chosen.priceNative ? Number(chosen.priceNative).toPrecision(4) + " SOL" : "-";
+        const liqText = chosen.liquidity?.usd ? formatCompactNumber(chosen.liquidity.usd) : "-";
+        const mcapText = (chosen.marketCap || chosen.fdv) ? formatCompactNumber(chosen.marketCap || chosen.fdv) : "-";
+
+        lastCheckedTokenInfo = { mint, name, symbol, dex: dexLabel, priceUsd, priceNative };
+
+        box.innerHTML = `
+          <div class="row-between">
+            <strong>${name} (${symbol})</strong>
+            <span class="badge">${dexLabel}</span>
+          </div>
+          <div class="info-grid">
+            <div><span class="muted">Harga USD:</span> <strong>${priceUsd}</strong></div>
+            <div><span class="muted">Harga SOL:</span> <strong>${priceNative}</strong></div>
+            <div><span class="muted">Likuiditas:</span> <strong>${liqText}</strong></div>
+            <div><span class="muted">Market Cap:</span> <strong>${mcapText}</strong></div>
+          </div>
+        `;
+        setStatus(`Info ${symbol} (${dexLabel}) siap. Cek data sebelum tekan BUY TOKEN.`);
+      } catch (err) {
+        box.innerHTML = `<div class="muted">Gagal memuat info token: ${err.message || err}</div>`;
+        setStatus("Gagal mengambil info token.");
+      }
+    }
 
     function getConnection() {
       const url = (document.getElementById("rpcUrl").value || state.settings.rpcUrl || "https://api.mainnet-beta.solana.com").trim();
@@ -445,7 +559,7 @@
     async function connectWalletProvider(preferred) {
       const found = getProvider(preferred);
       if (!found) {
-        setStatus("Wallet Phantom/Solflare tidak terdeteksi di browser ini. Buka link ini lewat browser bawaan Phantom/Solflare atau pasang wallet di browser.");
+        setStatus("Wallet Phantom/Solflare tidak terdeteksi di browser ini. Buka link ini lewat browser bawaan Phantom/Solflare.");
         return;
       }
 
@@ -631,9 +745,13 @@
       }
 
       saveAll();
+      const matchedInfo = lastCheckedTokenInfo && lastCheckedTokenInfo.mint === mint ? lastCheckedTokenInfo : null;
+
       const tokenEntry = {
         id: Date.now(),
         mint,
+        symbol: matchedInfo?.symbol || "TOKEN",
+        dex: matchedInfo?.dex || "Pump.fun / PumpSwap",
         buySol: state.settings.buyAmount,
         tpTarget: state.settings.tpPercent,
         slTarget: state.settings.slPercent,
@@ -643,7 +761,7 @@
       state.activeTokens.unshift(tokenEntry);
       document.getElementById("quickMint").value = "";
       saveAll();
-      setStatus(`[Pencatatan Posisi] ${mint.slice(0, 6)}... masuk ke Token Aktif (${tokenEntry.buySol} SOL | TP +${tokenEntry.tpTarget}% | SL -${tokenEntry.slTarget}%).`);
+      setStatus(`[Pencatatan Posisi] ${tokenEntry.symbol} (${mint.slice(0, 6)}...) masuk ke Token Aktif (${tokenEntry.buySol} SOL | TP +${tokenEntry.tpTarget}% | SL -${tokenEntry.slTarget}%).`);
     }
 
     function closePosition(id, reason) {
@@ -661,7 +779,7 @@
       });
 
       saveAll();
-      setStatus(`[Keluar - ${reason}] ${token.mint.slice(0, 6)}... dipindahkan ke Riwayat Terjual.`);
+      setStatus(`[Keluar - ${reason}] ${token.symbol || token.mint.slice(0, 6)} dipindahkan ke Riwayat Terjual.`);
     }
 
     function clearHistory() {
@@ -701,11 +819,11 @@
         activeContainer.innerHTML = state.activeTokens.map(t => `
           <div class="item-box">
             <div class="row-between">
-              <strong>${t.mint.slice(0, 8)}...${t.mint.slice(-6)}</strong>
+              <strong>${t.symbol || "TOKEN"} (${t.mint.slice(0, 6)}...${t.mint.slice(-4)})</strong>
               <span class="muted">${t.buyTime}</span>
             </div>
             <div class="muted" style="margin-top:4px;">
-              Modal: ${t.buySol} SOL | Target TP: +${t.tpTarget}% | Batas SL: -${t.slTarget}%
+              ${t.dex || "Pump.fun / PumpSwap"} | Modal: ${t.buySol} SOL | TP +${t.tpTarget}% | SL -${t.slTarget}%
             </div>
             <div class="btn-row-3">
               <button class="btn-sell" onclick="closePosition(${t.id}, 'MANUAL')">Sell Manual</button>
@@ -725,11 +843,11 @@
           return `
             <div class="item-box">
               <div class="row-between">
-                <strong>${h.mint.slice(0, 8)}...${h.mint.slice(-6)}</strong>
+                <strong>${h.symbol || "TOKEN"} (${h.mint.slice(0, 6)}...${h.mint.slice(-4)})</strong>
                 <span class="tag ${tagClass}">${h.exitReason}</span>
               </div>
               <div class="muted" style="margin-top:4px;">
-                Modal: ${h.buySol} SOL | Terjual: ${h.sellPct}% | Waktu Keluar: ${h.sellTime}
+                ${h.dex || "Pump.fun / PumpSwap"} | Modal: ${h.buySol} SOL | Terjual: ${h.sellPct}% | Jam: ${h.sellTime}
               </div>
             </div>
           `;
