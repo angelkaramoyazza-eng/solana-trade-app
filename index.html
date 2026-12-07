@@ -130,7 +130,14 @@
 
     .btn-refresh {
       background: var(--accent);
-      padding: 8px 12px;
+      padding: 8px 10px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+
+    .btn-sell-all {
+      background: var(--red);
+      padding: 8px 10px;
       font-size: 12px;
       border-radius: 8px;
     }
@@ -181,8 +188,9 @@
       background: var(--input);
       border: 1px solid var(--border);
       color: var(--text);
-      padding: 8px 12px;
-      font-size: 13px;
+      padding: 8px 10px;
+      font-size: 12px;
+      border-radius: 8px;
     }
 
     .btn-primary { background: var(--accent); width: 100%; }
@@ -262,8 +270,9 @@
     .tag-tp { background: rgba(22, 163, 74, 0.2); color: #4ade80; }
     .tag-sl { background: rgba(217, 119, 6, 0.2); color: #fbbf24; }
     .tag-manual { background: rgba(59, 130, 246, 0.2); color: #60a5fa; }
-  </style>
-  </head>
+    .tag-all { background: rgba(220, 38, 38, 0.2); color: #f87171; }
+      </style>
+      </head>
 <body>
   <div class="app">
     <div class="card topbar">
@@ -388,8 +397,7 @@
         <button class="btn-primary" onclick="saveAndNotify('Buy Setting tersimpan.')">Simpan Buy Setting</button>
       </div>
     </div>
-
-    <div id="page-sell-setting" class="page">
+        <div id="page-sell-setting" class="page">
       <div class="card">
         <div class="topbar" style="margin-bottom: 12px;">
           <h2 class="title">Sell Setting</h2>
@@ -417,6 +425,7 @@
         <div class="topbar" style="margin-bottom: 12px;">
           <h2 class="title">Token Aktif</h2>
           <div class="row-between" style="gap:6px;">
+            <button class="btn-sell-all" onclick="sellAllActiveTokens()">Jual Semua</button>
             <button class="btn-refresh" onclick="refreshActiveTokensPnl()">Refresh</button>
             <button class="btn-back" onclick="openPage('page-home')">&larr; Menu</button>
           </div>
@@ -433,7 +442,7 @@
           <button class="btn-back" onclick="openPage('page-home')">&larr; Menu</button>
         </div>
         <div class="row-between" style="margin-bottom: 10px;">
-          <span class="muted">Status keluar: Manual, TP, atau SL</span>
+          <span class="muted">Status keluar: Manual, TP, SL, atau Jual Semua</span>
           <span class="muted" style="cursor:pointer; text-decoration:underline;" onclick="clearHistory()">Hapus Semua</span>
         </div>
         <div id="soldHistoryList"></div>
@@ -443,7 +452,7 @@
     <div id="statusBar" class="status-bar">Siap. Pilih menu di atas atau cek info token Pump.fun / PumpSwap.</div>
   </div>
     <script>
-    const KEY_STATE = "sol_trade_hub_v5";
+    const KEY_STATE = "sol_trade_hub_v7";
     const TOKEN_PROGRAM_ID = new solanaWeb3.PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
 
     let state = {
@@ -582,7 +591,6 @@
           if (info.priceSolNum) token.currentPriceSol = info.priceSolNum;
           if (info.priceUsdNum) token.currentPriceUsd = info.priceUsdNum;
 
-          // Jika saat buy belum sempat terekam harga awal, isi harga saat ini sebagai patokan awal
           if (!token.entryPriceSol && info.priceSolNum) token.entryPriceSol = info.priceSolNum;
           if (!token.entryPriceUsd && info.priceUsdNum) token.entryPriceUsd = info.priceUsdNum;
 
@@ -601,6 +609,29 @@
 
       saveAll();
       setStatus(`Refresh selesai (${updatedCount}/${state.activeTokens.length} token terupdate).`);
+    }
+
+    function sellAllActiveTokens() {
+      if (!state.activeTokens.length) {
+        setStatus("Tidak ada token aktif untuk dijual semua.");
+        return;
+      }
+
+      const total = state.activeTokens.length;
+      const nowTime = new Date().toLocaleTimeString("id-ID");
+      const manualPct = (state.settings && state.settings.sellManualPct) ? state.settings.sellManualPct : "100";
+
+      const soldBatch = state.activeTokens.map(token => ({
+        ...token,
+        exitReason: "JUAL SEMUA",
+        sellPct: manualPct,
+        sellTime: nowTime
+      }));
+
+      state.soldHistory = [...soldBatch, ...(state.soldHistory || [])];
+      state.activeTokens = [];
+      saveAll();
+      setStatus(`Jual Semua selesai: ${total} token masuk ke Riwayat Terjual.`);
     }
 
     function getConnection() {
@@ -761,7 +792,9 @@
           state = {
             ...state,
             ...parsed,
-            settings: { ...state.settings, ...(parsed.settings || {}) }
+            settings: { ...state.settings, ...(parsed.settings || {}) },
+            activeTokens: Array.isArray(parsed.activeTokens) ? parsed.activeTokens : [],
+            soldHistory: Array.isArray(parsed.soldHistory) ? parsed.soldHistory : []
           };
         }
       } catch (e) {}
@@ -777,17 +810,16 @@
 
       refreshUI();
     }
-
-    function saveAll() {
+          function saveAll() {
       state.settings = {
-        rpcUrl: document.getElementById("rpcUrl").value.trim() || "https://api.mainnet-beta.solana.com",
-        buyAmount: document.getElementById("buyAmount").value,
-        buySlippage: document.getElementById("buySlippage").value,
-        buyPriority: document.getElementById("buyPriority").value,
-        sellManualPct: document.getElementById("sellManualPct").value,
-        tpPercent: document.getElementById("tpPercent").value,
-        slPercent: document.getElementById("slPercent").value,
-        sellSlippage: document.getElementById("sellSlippage").value
+        rpcUrl: (document.getElementById("rpcUrl")?.value || state.settings.rpcUrl || "https://api.mainnet-beta.solana.com").trim(),
+        buyAmount: document.getElementById("buyAmount")?.value ?? state.settings.buyAmount,
+        buySlippage: document.getElementById("buySlippage")?.value ?? state.settings.buySlippage,
+        buyPriority: document.getElementById("buyPriority")?.value ?? state.settings.buyPriority,
+        sellManualPct: document.getElementById("sellManualPct")?.value ?? state.settings.sellManualPct,
+        tpPercent: document.getElementById("tpPercent")?.value ?? state.settings.tpPercent,
+        slPercent: document.getElementById("slPercent")?.value ?? state.settings.slPercent,
+        sellSlippage: document.getElementById("sellSlippage")?.value ?? state.settings.sellSlippage
       };
       localStorage.setItem(KEY_STATE, JSON.stringify(state));
       refreshUI();
@@ -828,7 +860,7 @@
       const entryPriceUsd = matchedInfo?.priceUsdNum || null;
 
       const tokenEntry = {
-        id: Date.now(),
+        id: Date.now() + Math.floor(Math.random() * 1000),
         mint,
         symbol: matchedInfo?.symbol || "TOKEN",
         dex: matchedInfo?.dex || "Pump.fun / PumpSwap",
@@ -846,25 +878,30 @@
       state.activeTokens.unshift(tokenEntry);
       document.getElementById("quickMint").value = "";
       saveAll();
-      setStatus(`[Pencatatan Posisi] ${tokenEntry.symbol} (${mint.slice(0, 6)}...) masuk ke Token Aktif.`);
+      setStatus(`Tersimpan di Token Aktif: ${tokenEntry.symbol} (${mint.slice(0, 6)}...) | ${tokenEntry.buySol} SOL.`);
     }
 
     function closePosition(id, reason) {
-      const idx = state.activeTokens.findIndex(t => t.id === id);
-      if (idx === -1) return;
+      const idx = state.activeTokens.findIndex(t => String(t.id) === String(id));
+      if (idx === -1) {
+        setStatus("Posisi token tidak ditemukan di Token Aktif.");
+        return;
+      }
 
       const token = state.activeTokens[idx];
       state.activeTokens.splice(idx, 1);
 
+      const cleanReason = String(reason || "MANUAL").toUpperCase();
+      state.soldHistory = Array.isArray(state.soldHistory) ? state.soldHistory : [];
       state.soldHistory.unshift({
         ...token,
-        exitReason: reason,
-        sellPct: reason === "MANUAL" ? state.settings.sellManualPct : "100",
+        exitReason: cleanReason,
+        sellPct: cleanReason === "MANUAL" ? (state.settings?.sellManualPct || "100") : "100",
         sellTime: new Date().toLocaleTimeString("id-ID")
       });
 
       saveAll();
-      setStatus(`[Keluar - ${reason}] ${token.symbol || token.mint.slice(0, 6)} dipindahkan ke Riwayat Terjual.`);
+      setStatus(`[Masuk Riwayat - ${cleanReason}] ${token.symbol || token.mint.slice(0, 6)} dipindahkan ke Riwayat Terjual.`);
     }
 
     function clearHistory() {
@@ -904,14 +941,17 @@
         accBal.textContent = "0.0000 SOL";
       }
 
-      document.getElementById("activeCountLabel").textContent = `${state.activeTokens.length} token sedang dipegang`;
-      document.getElementById("historyCountLabel").textContent = `${state.soldHistory.length} riwayat penjualan`;
+      const activeList = Array.isArray(state.activeTokens) ? state.activeTokens : [];
+      const historyList = Array.isArray(state.soldHistory) ? state.soldHistory : [];
+
+      document.getElementById("activeCountLabel").textContent = `${activeList.length} token sedang dipegang`;
+      document.getElementById("historyCountLabel").textContent = `${historyList.length} riwayat penjualan`;
 
       const activeContainer = document.getElementById("activeTokensList");
-      if (!state.activeTokens.length) {
+      if (!activeList.length) {
         activeContainer.innerHTML = '<div class="muted">Belum ada token aktif. Silakan Buy dari Halaman Utama.</div>';
       } else {
-        activeContainer.innerHTML = state.activeTokens.map(t => {
+        activeContainer.innerHTML = activeList.map(t => {
           const entrySolText = t.entryPriceSol ? Number(t.entryPriceSol).toPrecision(4) + " SOL" : "-";
           const curSolText = t.currentPriceSol ? Number(t.currentPriceSol).toPrecision(4) + " SOL" : "-";
           const updText = t.lastUpdated ? ` | Upd: ${t.lastUpdated}` : "";
@@ -928,9 +968,32 @@
                 Harga Beli: ${entrySolText} &rarr; Sekarang: ${curSolText}${updText}
               </div>
               <div class="btn-row-3">
-                <button class="btn-sell" onclick="closePosition(${t.id}, 'MANUAL')">Sell Manual</button>
-                <button class="btn-tp" onclick="closePosition(${t.id}, 'TP')">Kena TP</button>
-                <button class="btn-sl" onclick="closePosition(${t.id}, 'SL')">Kena SL</button>
+                <button class="btn-sell" onclick="closePosition('${t.id}', 'MANUAL')">Sell Manual</button>
+                <button class="btn-tp" onclick="closePosition('${t.id}', 'TP')">Kena TP</button>
+                <button class="btn-sl" onclick="closePosition('${t.id}', 'SL')">Kena SL</button>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      const histContainer = document.getElementById("soldHistoryList");
+      if (!historyList.length) {
+        histContainer.innerHTML = '<div class="muted">Belum ada riwayat token yang terjual.</div>';
+      } else {
+        histContainer.innerHTML = historyList.map(h => {
+          const tagClass = h.exitReason === "TP" ? "tag-tp" : (h.exitReason === "SL" ? "tag-sl" : (h.exitReason === "JUAL SEMUA" ? "tag-all" : "tag-manual"));
+          const pnlPart = (h.pnlPct !== null && h.pnlPct !== undefined && !Number.isNaN(Number(h.pnlPct)))
+            ? ` | PnL: ${Number(h.pnlPct) > 0 ? "+" : ""}${Number(h.pnlPct).toFixed(2)}%`
+            : "";
+          return `
+            <div class="item-box">
+              <div class="row-between">
+                <strong>${h.symbol || "TOKEN"} (${h.mint.slice(0, 6)}...${h.mint.slice(-4)})</strong>
+                <span class="tag ${tagClass}">${h.exitReason}</span>
+              </div>
+              <div class="muted" style="margin-top:4px;">
+                ${h.dex || "Pump.fun / PumpSwap"} | Modal: ${h.buySol} SOL | Jual: ${h.sellPct}%${pnlPart} | Jam: ${h.sellTime}
               </div>
             </div>
           `;
