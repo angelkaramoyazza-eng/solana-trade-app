@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Solana Trade Hub</title>
+  <title>Solana Trade Hub (Live)</title>
   <script src="https://unpkg.com/@solana/web3.js@1.95.3/lib/index.iife.min.js"></script>
   <style>
     :root {
@@ -271,8 +271,8 @@
     .tag-sl { background: rgba(217, 119, 6, 0.2); color: #fbbf24; }
     .tag-manual { background: rgba(59, 130, 246, 0.2); color: #60a5fa; }
     .tag-all { background: rgba(220, 38, 38, 0.2); color: #f87171; }
-      </style>
-      </head>
+        </style>
+        </head>
 <body>
   <div class="app">
     <div class="card topbar">
@@ -295,7 +295,7 @@
           <div class="muted">Belum cek token. Isi Mint Address lalu tekan <strong>INFO TOKEN</strong> sebelum beli.</div>
         </div>
 
-        <button class="btn-buy" onclick="executeBuy()">BUY TOKEN (Sesuai Buy Setting)</button>
+        <button class="btn-buy" onclick="executeBuy()">BUY TOKEN ASLI (Sesuai Buy Setting)</button>
       </div>
 
       <div class="card">
@@ -304,7 +304,7 @@
           <button class="menu-btn" onclick="openPage('page-account')">
             <div>
               <strong>1. Akun, Saldo SOL & Reclaim</strong>
-              <span class="sub">Konek Phantom/Solflare, cek saldo & tarik rent SOL</span>
+              <span class="sub">Konek Phantom/Solflare, cek saldo asli & tarik rent SOL</span>
             </div>
             <span>&rsaquo;</span>
           </button>
@@ -351,8 +351,8 @@
           <button class="btn-back" onclick="openPage('page-home')">&larr; Menu</button>
         </div>
 
-        <label for="rpcUrl">Solana RPC URL</label>
-        <input id="rpcUrl" type="text" placeholder="https://api.mainnet-beta.solana.com" oninput="saveAll()" />
+        <label for="rpcUrl">Solana RPC URL (Mainnet)</label>
+        <input id="rpcUrl" type="text" placeholder="Tempel RPC Alchemy / Helius / Mainnet..." oninput="saveAll()" />
 
         <div class="item-box">
           <div class="muted">Wallet & Status</div>
@@ -386,10 +386,10 @@
         </div>
 
         <label for="buyAmount">Nominal Buy (SOL)</label>
-        <input id="buyAmount" type="number" step="0.01" value="0.1" oninput="saveAll()" />
+        <input id="buyAmount" type="number" step="0.001" value="0.01" oninput="saveAll()" />
 
-        <label for="buySlippage">Buy Slippage (bps — 500 = 5%)</label>
-        <input id="buySlippage" type="number" value="500" oninput="saveAll()" />
+        <label for="buySlippage">Buy Slippage (bps — 500 = 5%, 1000 = 10%)</label>
+        <input id="buySlippage" type="number" value="1000" oninput="saveAll()" />
 
         <label for="buyPriority">Buy Priority Fee (SOL)</label>
         <input id="buyPriority" type="number" step="0.0001" value="0.0005" oninput="saveAll()" />
@@ -413,8 +413,8 @@
         <label for="slPercent">Batas Stop Loss / SL (%)</label>
         <input id="slPercent" type="number" step="1" value="20" oninput="saveAll()" />
 
-        <label for="sellSlippage">Sell Slippage (bps — 500 = 5%)</label>
-        <input id="sellSlippage" type="number" value="500" oninput="saveAll()" />
+        <label for="sellSlippage">Sell Slippage (bps — 500 = 5%, 1000 = 10%)</label>
+        <input id="sellSlippage" type="number" value="1000" oninput="saveAll()" />
 
         <button class="btn-primary" onclick="saveAndNotify('Sell Setting (Manual, TP, SL) tersimpan.')">Simpan Sell Setting</button>
       </div>
@@ -430,7 +430,7 @@
             <button class="btn-back" onclick="openPage('page-home')">&larr; Menu</button>
           </div>
         </div>
-        <p class="muted" style="margin-top:0;">Token yang sudah dibeli dan belum dijual manual maupun belum kena TP/SL.</p>
+        <p class="muted" style="margin-top:0;">Tekan Refresh untuk cek harga terbaru & otomatis eksekusi TP/SL jika halaman terbuka.</p>
         <div id="activeTokensList"></div>
       </div>
     </div>
@@ -449,10 +449,10 @@
       </div>
     </div>
 
-    <div id="statusBar" class="status-bar">Siap. Pilih menu di atas atau cek info token Pump.fun / PumpSwap.</div>
+    <div id="statusBar" class="status-bar">Siap. Konek wallet Phantom/Solflare di menu 1 lalu isi RPC URL untuk trading asli.</div>
   </div>
     <script>
-    const KEY_STATE = "sol_trade_hub_v7";
+    const KEY_STATE = "sol_trade_hub_live_v1";
     const TOKEN_PROGRAM_ID = new solanaWeb3.PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
 
     let state = {
@@ -462,13 +462,13 @@
       solBalance: 0,
       settings: {
         rpcUrl: "https://api.mainnet-beta.solana.com",
-        buyAmount: "0.1",
-        buySlippage: "500",
+        buyAmount: "0.01",
+        buySlippage: "1000",
         buyPriority: "0.0005",
         sellManualPct: "100",
         tpPercent: "50",
         slPercent: "20",
-        sellSlippage: "500"
+        sellSlippage: "1000"
       },
       activeTokens: [],
       soldHistory: []
@@ -476,6 +476,7 @@
 
     let emptyAccountsCache = [];
     let lastCheckedTokenInfo = null;
+    let isBusy = false;
 
     function formatCompactNumber(num) {
       const n = Number(num || 0);
@@ -543,12 +544,12 @@
       try {
         const info = await lookupPumpPairData(mint);
         if (!info) {
-          lastCheckedTokenInfo = { mint, name: "Unknown", symbol: "TOKEN", dex: "Belum Terindeks", priceUsdNum: null, priceSolNum: null };
+          lastCheckedTokenInfo = { mint, name: "Unknown", symbol: "TOKEN", dex: "Pump.fun / PumpSwap", priceUsdNum: null, priceSolNum: null };
           box.innerHTML = `
             <div><strong>Mint:</strong> ${mint.slice(0, 8)}...${mint.slice(-6)}</div>
-            <div class="muted" style="margin-top:4px;">Belum ada pair Pump.fun / PumpSwap yang terdeteksi di indeks publik.</div>
+            <div class="muted" style="margin-top:4px;">Belum ada pair Pump.fun / PumpSwap terindeks di DEX Screener (bisa masih sangat baru di bonding curve).</div>
           `;
-          setStatus("Info token: pair Pump.fun/PumpSwap belum ditemukan di data publik.");
+          setStatus("Info token: pair publik belum terindeks, tetap bisa dicoba Buy jika mint Pump.fun valid.");
           return;
         }
 
@@ -565,73 +566,67 @@
             <div><span class="muted">Market Cap:</span> <strong>${info.mcapText}</strong></div>
           </div>
         `;
-        setStatus(`Info ${info.symbol} (${info.dex}) siap. Cek data sebelum tekan BUY TOKEN.`);
+        setStatus(`Info ${info.symbol} (${info.dex}) siap.`);
       } catch (err) {
         box.innerHTML = `<div class="muted">Gagal memuat info token: ${err.message || err}</div>`;
         setStatus("Gagal mengambil info token.");
       }
     }
 
-    async function refreshActiveTokensPnl() {
-      if (!state.activeTokens.length) {
-        setStatus("Tidak ada token aktif untuk di-refresh.");
-        return;
+    async function sendPumpPortalSwap({ action, mint, amount, denominatedInSol, slippagePct, priorityFeeSol }) {
+      if (!state.connected || !state.address) {
+        throw new Error("Wallet belum terhubung. Konek Phantom/Solflare dulu di menu 1.");
       }
 
-      setStatus("Merefresh harga & hitung % profit/loss token aktif...");
-      let updatedCount = 0;
-
-      for (const token of state.activeTokens) {
-        try {
-          const info = await lookupPumpPairData(token.mint);
-          if (!info) continue;
-
-          token.symbol = info.symbol || token.symbol;
-          token.dex = info.dex || token.dex;
-          if (info.priceSolNum) token.currentPriceSol = info.priceSolNum;
-          if (info.priceUsdNum) token.currentPriceUsd = info.priceUsdNum;
-
-          if (!token.entryPriceSol && info.priceSolNum) token.entryPriceSol = info.priceSolNum;
-          if (!token.entryPriceUsd && info.priceUsdNum) token.entryPriceUsd = info.priceUsdNum;
-
-          if (token.entryPriceSol && info.priceSolNum) {
-            token.pnlPct = ((info.priceSolNum - token.entryPriceSol) / token.entryPriceSol) * 100;
-          } else if (token.entryPriceUsd && info.priceUsdNum) {
-            token.pnlPct = ((info.priceUsdNum - token.entryPriceUsd) / token.entryPriceUsd) * 100;
-          } else {
-            token.pnlPct = null;
-          }
-
-          token.lastUpdated = new Date().toLocaleTimeString("id-ID");
-          updatedCount++;
-        } catch (e) {}
+      const found = getProvider(state.walletName.toLowerCase());
+      if (!found || !found.provider) {
+        throw new Error("Provider wallet tidak ditemukan di browser ini.");
       }
 
-      saveAll();
-      setStatus(`Refresh selesai (${updatedCount}/${state.activeTokens.length} token terupdate).`);
-    }
+      const response = await fetch("https://pumpportal.fun/api/trade-local", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          publicKey: state.address,
+          action: action,
+          mint: mint,
+          denominatedInSol: denominatedInSol ? "true" : "false",
+          amount: amount,
+          slippage: slippagePct,
+          priorityFee: priorityFeeSol,
+          pool: "auto"
+        })
+      });
 
-    function sellAllActiveTokens() {
-      if (!state.activeTokens.length) {
-        setStatus("Tidak ada token aktif untuk dijual semua.");
-        return;
+      if (!response.ok) {
+        const errText = await response.text();
+        throw new Error(`API Trade gagal (${response.status}): ${errText || "Cek mint/slippage/saldo"}`);
       }
 
-      const total = state.activeTokens.length;
-      const nowTime = new Date().toLocaleTimeString("id-ID");
-      const manualPct = (state.settings && state.settings.sellManualPct) ? state.settings.sellManualPct : "100";
+      const rawBytes = new Uint8Array(await response.arrayBuffer());
+      const tx = solanaWeb3.VersionedTransaction.deserialize(rawBytes);
+      const conn = getConnection();
 
-      const soldBatch = state.activeTokens.map(token => ({
-        ...token,
-        exitReason: "JUAL SEMUA",
-        sellPct: manualPct,
-        sellTime: nowTime
-      }));
+      let sig = "";
+      if (found.provider.signAndSendTransaction) {
+        const res = await found.provider.signAndSendTransaction(tx);
+        sig = typeof res === "string" ? res : res.signature;
+      } else if (found.provider.signTransaction) {
+        const signedTx = await found.provider.signTransaction(tx);
+        sig = await conn.sendRawTransaction(signedTx.serialize(), { skipPreflight: false, maxRetries: 3 });
+      } else {
+        throw new Error("Wallet tidak mendukung tanda tangan VersionedTransaction.");
+      }
 
-      state.soldHistory = [...soldBatch, ...(state.soldHistory || [])];
-      state.activeTokens = [];
-      saveAll();
-      setStatus(`Jual Semua selesai: ${total} token masuk ke Riwayat Terjual.`);
+      setStatus(`Transaksi dikirim (${sig.slice(0, 10)}...), menunggu konfirmasi jaringan...`);
+      const latest = await conn.getLatestBlockhash();
+      await conn.confirmTransaction({
+        signature: sig,
+        blockhash: latest.blockhash,
+        lastValidBlockHeight: latest.lastValidBlockHeight
+      }, "confirmed");
+
+      return sig;
     }
 
     function getConnection() {
@@ -657,7 +652,7 @@
     async function connectWalletProvider(preferred) {
       const found = getProvider(preferred);
       if (!found) {
-        setStatus("Wallet Phantom/Solflare tidak terdeteksi di browser ini. Buka link ini lewat browser bawaan Phantom/Solflare.");
+        setStatus("Wallet Phantom/Solflare tidak terdeteksi. Buka link ini lewat browser bawaan di aplikasi Phantom atau Solflare.");
         return;
       }
 
@@ -837,51 +832,87 @@
     }
 
     async function executeBuy() {
+      if (isBusy) return;
       const mint = document.getElementById("quickMint").value.trim();
       if (!mint) {
         setStatus("Isi Token Mint Address terlebih dahulu.");
         return;
       }
 
-      saveAll();
-      let matchedInfo = lastCheckedTokenInfo && lastCheckedTokenInfo.mint === mint ? lastCheckedTokenInfo : null;
-
-      if (!matchedInfo || (!matchedInfo.priceSolNum && !matchedInfo.priceUsdNum)) {
-        try {
-          const fresh = await lookupPumpPairData(mint);
-          if (fresh) {
-            matchedInfo = fresh;
-            lastCheckedTokenInfo = fresh;
-          }
-        } catch (e) {}
+      try {
+        new solanaWeb3.PublicKey(mint);
+      } catch (e) {
+        setStatus("Format Token Mint Address tidak valid.");
+        return;
       }
 
-      const entryPriceSol = matchedInfo?.priceSolNum || null;
-      const entryPriceUsd = matchedInfo?.priceUsdNum || null;
-
-      const tokenEntry = {
-        id: Date.now() + Math.floor(Math.random() * 1000),
-        mint,
-        symbol: matchedInfo?.symbol || "TOKEN",
-        dex: matchedInfo?.dex || "Pump.fun / PumpSwap",
-        buySol: state.settings.buyAmount,
-        tpTarget: state.settings.tpPercent,
-        slTarget: state.settings.slPercent,
-        entryPriceSol,
-        entryPriceUsd,
-        currentPriceSol: entryPriceSol,
-        currentPriceUsd: entryPriceUsd,
-        pnlPct: 0,
-        buyTime: new Date().toLocaleTimeString("id-ID")
-      };
-
-      state.activeTokens.unshift(tokenEntry);
-      document.getElementById("quickMint").value = "";
       saveAll();
-      setStatus(`Tersimpan di Token Aktif: ${tokenEntry.symbol} (${mint.slice(0, 6)}...) | ${tokenEntry.buySol} SOL.`);
+      const amountSol = Number(state.settings.buyAmount || 0);
+      if (amountSol <= 0) {
+        setStatus("Nominal Buy SOL harus lebih dari 0.");
+        return;
+      }
+
+      const slippagePct = Math.max(1, Math.round(Number(state.settings.buySlippage || 1000) / 100));
+      const priorityFeeSol = Number(state.settings.buyPriority || 0.0005);
+
+      isBusy = true;
+      try {
+        setStatus(`Menyiapkan transaksi BUY ASLI ${amountSol} SOL... Setujui di wallet kamu.`);
+        const sig = await sendPumpPortalSwap({
+          action: "buy",
+          mint,
+          amount: amountSol,
+          denominatedInSol: true,
+          slippagePct,
+          priorityFeeSol
+        });
+
+        let matchedInfo = lastCheckedTokenInfo && lastCheckedTokenInfo.mint === mint ? lastCheckedTokenInfo : null;
+        if (!matchedInfo || (!matchedInfo.priceSolNum && !matchedInfo.priceUsdNum)) {
+          try {
+            const fresh = await lookupPumpPairData(mint);
+            if (fresh) {
+              matchedInfo = fresh;
+              lastCheckedTokenInfo = fresh;
+            }
+          } catch (e) {}
+        }
+
+        const entryPriceSol = matchedInfo?.priceSolNum || null;
+        const entryPriceUsd = matchedInfo?.priceUsdNum || null;
+
+        const tokenEntry = {
+          id: Date.now() + Math.floor(Math.random() * 1000),
+          mint,
+          symbol: matchedInfo?.symbol || "TOKEN",
+          dex: matchedInfo?.dex || "Pump.fun / PumpSwap",
+          buySol: String(amountSol),
+          tpTarget: state.settings.tpPercent,
+          slTarget: state.settings.slPercent,
+          entryPriceSol,
+          entryPriceUsd,
+          currentPriceSol: entryPriceSol,
+          currentPriceUsd: entryPriceUsd,
+          pnlPct: 0,
+          buySig: sig,
+          buyTime: new Date().toLocaleTimeString("id-ID")
+        };
+
+        state.activeTokens.unshift(tokenEntry);
+        document.getElementById("quickMint").value = "";
+        saveAll();
+        await refreshRealBalance();
+        setStatus(`BUY SUKSES! ${tokenEntry.symbol} masuk Token Aktif. Tx: ${sig.slice(0, 10)}...`);
+      } catch (err) {
+        setStatus(`BUY GAGAL: ${err.message || err}`);
+      } finally {
+        isBusy = false;
+      }
     }
 
-    function closePosition(id, reason) {
+    async function closePosition(id, reason) {
+      if (isBusy) return;
       const idx = state.activeTokens.findIndex(t => String(t.id) === String(id));
       if (idx === -1) {
         setStatus("Posisi token tidak ditemukan di Token Aktif.");
@@ -889,19 +920,105 @@
       }
 
       const token = state.activeTokens[idx];
-      state.activeTokens.splice(idx, 1);
-
       const cleanReason = String(reason || "MANUAL").toUpperCase();
-      state.soldHistory = Array.isArray(state.soldHistory) ? state.soldHistory : [];
-      state.soldHistory.unshift({
-        ...token,
-        exitReason: cleanReason,
-        sellPct: cleanReason === "MANUAL" ? (state.settings?.sellManualPct || "100") : "100",
-        sellTime: new Date().toLocaleTimeString("id-ID")
-      });
+      const sellPct = cleanReason === "MANUAL" ? Math.min(100, Math.max(1, Number(state.settings?.sellManualPct || 100))) : 100;
+      const slippagePct = Math.max(1, Math.round(Number(state.settings?.sellSlippage || 1000) / 100));
+      const priorityFeeSol = Number(state.settings?.buyPriority || 0.0005);
+
+      isBusy = true;
+      try {
+        setStatus(`Menyiapkan SELL ASLI (${cleanReason} ${sellPct}%) untuk ${token.symbol}... Setujui di wallet.`);
+        const sig = await sendPumpPortalSwap({
+          action: "sell",
+          mint: token.mint,
+          amount: `${sellPct}%`,
+          denominatedInSol: false,
+          slippagePct,
+          priorityFeeSol
+        });
+
+        state.activeTokens.splice(idx, 1);
+        state.soldHistory = Array.isArray(state.soldHistory) ? state.soldHistory : [];
+        state.soldHistory.unshift({
+          ...token,
+          exitReason: cleanReason,
+          sellPct: String(sellPct),
+          sellSig: sig,
+          sellTime: new Date().toLocaleTimeString("id-ID")
+        });
+
+        saveAll();
+        await refreshRealBalance();
+        setStatus(`SELL SUKSES (${cleanReason})! ${token.symbol} masuk Riwayat Terjual. Tx: ${sig.slice(0, 10)}...`);
+      } catch (err) {
+        setStatus(`SELL GAGAL (${cleanReason}): ${err.message || err}`);
+      } finally {
+        isBusy = false;
+      }
+    }
+
+    async function sellAllActiveTokens() {
+      if (isBusy) return;
+      if (!state.activeTokens.length) {
+        setStatus("Tidak ada token aktif untuk dijual semua.");
+        return;
+      }
+
+      const ids = state.activeTokens.map(t => t.id);
+      for (const id of ids) {
+        await closePosition(id, "JUAL SEMUA");
+      }
+    }
+
+    async function refreshActiveTokensPnl() {
+      if (!state.activeTokens.length) {
+        setStatus("Tidak ada token aktif untuk di-refresh.");
+        return;
+      }
+
+      setStatus("Merefresh harga & cek target TP/SL token aktif...");
+      let updatedCount = 0;
+      const autoTriggers = [];
+
+      for (const token of state.activeTokens) {
+        try {
+          const info = await lookupPumpPairData(token.mint);
+          if (!info) continue;
+
+          token.symbol = info.symbol || token.symbol;
+          token.dex = info.dex || token.dex;
+          if (info.priceSolNum) token.currentPriceSol = info.priceSolNum;
+          if (info.priceUsdNum) token.currentPriceUsd = info.priceUsdNum;
+
+          if (!token.entryPriceSol && info.priceSolNum) token.entryPriceSol = info.priceSolNum;
+          if (!token.entryPriceUsd && info.priceUsdNum) token.entryPriceUsd = info.priceUsdNum;
+
+          if (token.entryPriceSol && info.priceSolNum) {
+            token.pnlPct = ((info.priceSolNum - token.entryPriceSol) / token.entryPriceSol) * 100;
+          } else if (token.entryPriceUsd && info.priceUsdNum) {
+            token.pnlPct = ((info.priceUsdNum - token.entryPriceUsd) / token.entryPriceUsd) * 100;
+          } else {
+            token.pnlPct = null;
+          }
+
+          token.lastUpdated = new Date().toLocaleTimeString("id-ID");
+          updatedCount++;
+
+          const tp = Number(token.tpTarget || 0);
+          const sl = Number(token.slTarget || 0);
+          if (token.pnlPct !== null) {
+            if (tp > 0 && token.pnlPct >= tp) autoTriggers.push({ id: token.id, reason: "TP" });
+            else if (sl > 0 && token.pnlPct <= -Math.abs(sl)) autoTriggers.push({ id: token.id, reason: "SL" });
+          }
+        } catch (e) {}
+      }
 
       saveAll();
-      setStatus(`[Masuk Riwayat - ${cleanReason}] ${token.symbol || token.mint.slice(0, 6)} dipindahkan ke Riwayat Terjual.`);
+      setStatus(`Refresh selesai (${updatedCount}/${state.activeTokens.length} token terupdate).`);
+
+      for (const trig of autoTriggers) {
+        await closePosition(trig.id, trig.reason);
+      }
     }
 
     function clearHistory() {
@@ -969,8 +1086,8 @@
               </div>
               <div class="btn-row-3">
                 <button class="btn-sell" onclick="closePosition('${t.id}', 'MANUAL')">Sell Manual</button>
-                <button class="btn-tp" onclick="closePosition('${t.id}', 'TP')">Kena TP</button>
-                <button class="btn-sl" onclick="closePosition('${t.id}', 'SL')">Kena SL</button>
+                <button class="btn-tp" onclick="closePosition('${t.id}', 'TP')">Sell TP</button>
+                <button class="btn-sl" onclick="closePosition('${t.id}', 'SL')">Sell SL</button>
               </div>
             </div>
           `;
@@ -983,9 +1100,13 @@
       } else {
         histContainer.innerHTML = historyList.map(h => {
           const tagClass = h.exitReason === "TP" ? "tag-tp" : (h.exitReason === "SL" ? "tag-sl" : (h.exitReason === "JUAL SEMUA" ? "tag-all" : "tag-manual"));
-          const pnlPart = (h.pnlPct !== null && h.pnlPct !== undefined && !Number.isNaN(Number(h.pnlPct)))
-            ? ` | PnL: ${Number(h.pnlPct) > 0 ? "+" : ""}${Number(h.pnlPct).toFixed(2)}%`
-            : "";
+          let pnlHtml = "";
+          if (h.pnlPct !== null && h.pnlPct !== undefined && !Number.isNaN(Number(h.pnlPct))) {
+            const val = Number(h.pnlPct);
+            const sign = val > 0 ? "+" : "";
+            const cls = val > 0 ? "pnl-pos" : (val < 0 ? "pnl-neg" : "pnl-flat");
+            pnlHtml = ` | PnL: <span class="${cls}">${sign}${val.toFixed(2)}%</span>`;
+          }
           return `
             <div class="item-box">
               <div class="row-between">
@@ -993,7 +1114,7 @@
                 <span class="tag ${tagClass}">${h.exitReason}</span>
               </div>
               <div class="muted" style="margin-top:4px;">
-                ${h.dex || "Pump.fun / PumpSwap"} | Modal: ${h.buySol} SOL | Jual: ${h.sellPct}%${pnlPart} | Jam: ${h.sellTime}
+                ${h.dex || "Pump.fun / PumpSwap"} | Modal: ${h.buySol} SOL | Jual: ${h.sellPct}%${pnlHtml} | Jam: ${h.sellTime}
               </div>
             </div>
           `;
